@@ -103,7 +103,8 @@ Exit criterion: two devices converge after offline edits. Design: [ADR 0004](adr
 
 ### Accounts (owner, 2026-12-27; steps in [TODO.md](TODO.md) A, design in [ADR 0011](adr/0011-accounts.md))
 - [x] Minimum client version ([ADR 0012](adr/0012-minimum-client.md)): the apps send `X-DiBill-Client`, the server turns away versions below `DIBILL_MIN_CLIENT` (default: none) with `update_required`, and both apps show an "update the app" notice while everything stays usable and queued on the phone. ([#151](https://github.com/carlosbelop/DiBillSion/issues/151))
-- [ ] Next: server sign-in with an emailed code (TODO A2).
+- [x] Server sign-in with an emailed 6-digit code (ADR 0011 and its addendum): `POST /v1/auth/code`, `/verify`, `/sign-out`, `/sign-out-everywhere`; codes last 10 minutes, work once and die after 5 wrong guesses; limits per email, per IP and for the whole server; review account for the stores. Off unless `AUTH_MAIL` is set, and the only sender so far writes to the log (development). No app uses it yet. ([#154](https://github.com/carlosbelop/DiBillSion/issues/154))
+- [ ] Next: groups belong to accounts, and "who am I" claims (TODO A3).
 
 ### Owner request (2026-11-23)
 - [x] "My summary" tab on both apps, where the People tab was: what I've spent (my share of every expense, base currency) and my % of the group's spending, then *Expenses I paid* and *Expenses I'm in*, each opening the expense; a receipt is one row with "you're in some/every item". People moved to the group menu (⋯) as *Participants*. Numbers from the new core call `my_summary` (domain `member_share`, `basis_points`; SPEC v2.2). Android checked on the Pixel (summary, opening an expense and coming back to the same tab, Participants); iOS SwiftUI checked by the macOS CI only. ([#140](https://github.com/carlosbelop/DiBillSion/pull/140))
@@ -132,6 +133,7 @@ M6 polish · M8 store release. See PLAN §4.
 docker run -d --name dibillsion-pg -e POSTGRES_PASSWORD=dibill -p 127.0.0.1:55432:5432 postgres:17
 docker exec dibillsion-pg psql -U postgres -c "CREATE DATABASE dibill"
 DATABASE_URL=postgres://postgres:dibill@127.0.0.1:55432/dibill cargo run -p dibill-server
+#   add AUTH_MAIL=log AUTH_SECRET=$(openssl rand -hex 32) to sign in: the codes appear in its log
 adb reverse tcp:8080 tcp:8080   # the debug app talks to http://127.0.0.1:8080
 ```
 Server tests locally: `DATABASE_URL=postgres://postgres:dibill@127.0.0.1:55432/postgres cargo nextest run -p dibill-server`.

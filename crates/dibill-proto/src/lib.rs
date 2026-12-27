@@ -103,6 +103,32 @@ pub struct DeviceToken {
     pub token: String,
 }
 
+/// `POST /v1/auth/code`: email me a sign-in code (ADR 0011). The answer has no body.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StartSignIn {
+    pub email: String,
+    /// The app's language for the email (`es`, `en-GB`...); English when absent or unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
+}
+
+/// `POST /v1/auth/verify`: sign this device in with the emailed code. Send the device's token
+/// too if it has one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VerifySignIn {
+    pub email: String,
+    pub code: String,
+    pub device_id: Uuid,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignedIn {
+    /// The device's bearer token from now on; the one it sent, if that was still valid.
+    pub token: String,
+    /// The account's email as the server writes it.
+    pub email: String,
+}
+
 /// `POST /v1/groups/{id}/ops`
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PushOps {
@@ -199,7 +225,7 @@ pub enum ErrorCode {
     Internal,
     /// Receipt scanning isn't configured on this server.
     ReceiptsDisabled,
-    /// The device's daily scans, or the server's monthly budget, are used up.
+    /// Too many requests of this kind for now: receipt scans or sign-in codes.
     LimitReached,
     /// The model couldn't read a receipt in the image.
     Unreadable,
@@ -207,6 +233,12 @@ pub enum ErrorCode {
     ProviderFailed,
     /// The app is older than the server's minimum (ADR 0012): it has to be updated.
     UpdateRequired,
+    /// Signing in isn't configured on this server.
+    SignInDisabled,
+    /// The sign-in code is wrong, expired, used, or had too many wrong attempts.
+    WrongCode,
+    /// The sign-in email couldn't be sent; retrying later may work.
+    EmailFailed,
 }
 
 /// Body of every error response.

@@ -1,4 +1,4 @@
-//! Anonymous device tokens (ADR 0006): 256 random bits, base64url. Only the
+//! Device tokens (ADR 0006), the sessions of accounts (ADR 0011): 256 random bits, base64url. Only the
 //! SHA-256 of a token is stored, so a database leak doesn't leak tokens.
 
 use axum::extract::FromRequestParts;
@@ -15,16 +15,34 @@ use crate::{AppError, AppState};
 #[derive(Debug, Clone, Copy)]
 pub struct Device(pub Uuid);
 
+/// The device making the request and its token, or `None` without a valid one.
+#[derive(Clone)]
+pub struct Caller(pub Option<(Uuid, String)>);
+
 impl FromRequestParts<AppState> for Device {
     type Rejection = AppError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
-        let token = parts
+        let caller = Caller::from_request_parts(parts, state).await?;
+        caller
+            .0
+            .map(|(id, _)| Device(id))
+            .ok_or(AppError::Unauthorized)
+    }
+}
+
+impl FromRequestParts<AppState> for Caller {
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+        let Some(token) = parts
             .headers
             .get(AUTHORIZATION)
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.strip_prefix("Bearer "))
-            .ok_or(AppError::Unauthorized)?;
+        else {
+            return Ok(Self(None));
+        };
         let client = state.db.get().await?;
         let row = client
             .query_opt(
@@ -32,7 +50,7 @@ impl FromRequestParts<AppState> for Device {
                 &[&hash(token)],
             )
             .await?;
-        row.map(|r| Device(r.get(0))).ok_or(AppError::Unauthorized)
+        Ok(Self(row.map(|r| (r.get(0), token.to_owned()))))
     }
 }
 

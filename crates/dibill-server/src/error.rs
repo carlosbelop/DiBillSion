@@ -26,6 +26,12 @@ pub enum AppError {
     Unreadable,
     #[error("the receipt reader is unavailable; try again later")]
     ProviderFailed,
+    #[error("signing in is not configured on this server")]
+    SignInDisabled,
+    #[error("the code is wrong or no longer valid")]
+    WrongCode,
+    #[error("the email could not be sent; try again later")]
+    EmailFailed,
     #[error("this version of the app is too old; update it")]
     UpdateRequired,
     #[error(transparent)]
@@ -48,6 +54,9 @@ impl IntoResponse for AppError {
             Self::LimitReached(_) => (StatusCode::TOO_MANY_REQUESTS, ErrorCode::LimitReached),
             Self::Unreadable => (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::Unreadable),
             Self::ProviderFailed => (StatusCode::BAD_GATEWAY, ErrorCode::ProviderFailed),
+            Self::SignInDisabled => (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::SignInDisabled),
+            Self::WrongCode => (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::WrongCode),
+            Self::EmailFailed => (StatusCode::BAD_GATEWAY, ErrorCode::EmailFailed),
             Self::UpdateRequired => (StatusCode::UPGRADE_REQUIRED, ErrorCode::UpdateRequired),
             Self::Internal(_) | Self::Db(_) | Self::Pool(_) => {
                 (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal)

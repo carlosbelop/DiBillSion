@@ -101,6 +101,23 @@ Schema support, `RECEIPT_TIMEOUT_SECS` (default 60). The log says `receipt scann
 Each scan is a row in `receipt_scans` (time, model, tokens, no image):
 `docker compose exec db psql -U dibill -c "SELECT date_trunc('day', created_at) d, count(*), sum(input_tokens), sum(output_tokens) FROM receipt_scans GROUP BY 1 ORDER BY 1"`.
 
+## 5. Sign-in (off until there's an email provider)
+
+Signing in emails a one-time code ([ADR 0011](../docs/adr/0011-accounts.md)). The only sender so far is
+`AUTH_MAIL=log`, which writes the codes to the server's log: **development only**, anyone who can read
+the log could sign in as anybody. Leave `AUTH_MAIL` empty on the real server until the provider is
+added (docs/TODO.md, A4). The settings that will go with it in the host's `.env`:
+
+```bash
+AUTH_SECRET=...                  # openssl rand -hex 32; changing it only voids codes already sent
+AUTH_MAIL_DAILY_LIMIT=200        # emails in any 24 h for everyone: protects the provider's quota
+AUTH_REVIEW_EMAIL=...            # store reviewers only: this address gets no email,
+AUTH_REVIEW_CODE=...             # and signs in with this fixed 6-digit code
+```
+
+The per-address limit trusts the last entry of `X-Forwarded-For`, which Caddy writes. Never expose
+port 8080 directly.
+
 ## Operations
 
 - Logs: `docker compose logs -f server`
