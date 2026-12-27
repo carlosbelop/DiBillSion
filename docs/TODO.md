@@ -21,9 +21,9 @@ In order:
 - [x] **A1. Minimum client version** on the server and an "update the app" notice (was in G). Goes
       first: older apps silently drop what they don't know.
       ([ADR 0012](adr/0012-minimum-client.md), #151)
-- [ ] **A2. Server: sign-in.** `users` and codes tables, `POST /auth/code` and `/auth/verify`, code
+- [x] **A2. Server: sign-in.** `users` and codes tables, `POST /auth/code` and `/auth/verify`, code
       expiry and attempts, limits per email and per IP, sign out here and everywhere, a mail
-      interface with a development sender, the review account.
+      interface with a development sender, the review account. (#154)
 - [ ] **A3. Server: groups belong to accounts.** Move memberships and ownership when a device signs
       in; list my groups; claims ("who am I") with the names already chosen.
 - [ ] **(owner) A4. Email provider.** Pick one (preferably in the EU), create the account, add its

@@ -12,8 +12,9 @@ use tokio_postgres::{Client, NoTls};
 use tower::ServiceExt;
 use uuid::Uuid;
 
-use crate::{Pool, Receipts, Site, app, migrate, pool};
+use crate::{Accounts, Pool, Receipts, Site, app, migrate, pool};
 
+mod accounts;
 mod attachments;
 mod receipts;
 mod site;
@@ -57,7 +58,7 @@ impl TestDb {
         // Migrating twice is a no-op.
         migrate(&pool).await.unwrap();
         Some(Self {
-            app: app(pool.clone(), receipts, site, 0),
+            app: app(pool.clone(), receipts, site, Accounts::disabled(), 0),
             pool,
             admin,
             name,
@@ -159,7 +160,13 @@ async fn clients_below_the_minimum_must_update() {
     let res = get(&db.app, &ops, None).await.unwrap();
     assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
 
-    db.app = app(db.pool.clone(), Receipts::disabled(), Site::default(), 2);
+    db.app = app(
+        db.pool.clone(),
+        Receipts::disabled(),
+        Site::default(),
+        Accounts::disabled(),
+        2,
+    );
     for old in [None, Some("1"), Some("new"), Some("-3")] {
         let res = get(&db.app, &ops, old).await.unwrap();
         assert_eq!(res.status(), StatusCode::UPGRADE_REQUIRED, "{old:?}");

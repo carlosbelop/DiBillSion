@@ -3,10 +3,12 @@
 //! values; every money rule runs on the devices. It also reads receipt photos
 //! with a vision model for the apps (ADR 0008).
 
+mod accounts;
 mod auth;
 mod client;
 mod error;
 mod extract;
+mod mail;
 mod receipts;
 mod routes;
 mod site;
@@ -23,9 +25,11 @@ use tokio_postgres::NoTls;
 use tower_http::compression::CompressionLayer;
 use tower_http::trace::TraceLayer;
 
+pub use accounts::Accounts;
 pub use client::min_client_from_env;
 pub use deadpool_postgres::Pool;
 pub use error::AppError;
+pub use mail::{Email, Mailer};
 pub use receipts::Receipts;
 pub use site::Site;
 
@@ -34,6 +38,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_sync.sql"),
     include_str!("../migrations/0002_receipts.sql"),
     include_str!("../migrations/0003_attachments.sql"),
+    include_str!("../migrations/0004_accounts.sql"),
 ];
 
 /// Arbitrary key for the advisory lock that serializes concurrent migrations.
@@ -44,6 +49,7 @@ pub struct AppState {
     pub db: Pool,
     pub receipts: Arc<Receipts>,
     pub site: Arc<Site>,
+    pub accounts: Arc<Accounts>,
     /// The lowest client version served (ADR 0012).
     pub min_client: u32,
 }
@@ -105,15 +111,29 @@ pub async fn migrate(pool: &Pool) -> Result<(), AppError> {
 }
 
 /// The whole HTTP API on a migrated database, for clients from version `min_client` on.
-pub fn app(db: Pool, receipts: Receipts, site: Site, min_client: u32) -> Router {
+pub fn app(
+    db: Pool,
+    receipts: Receipts,
+    site: Site,
+    accounts: Accounts,
+    min_client: u32,
+) -> Router {
     let state = AppState {
         db,
         receipts: Arc::new(receipts),
         site: Arc::new(site),
+        accounts: Arc::new(accounts),
         min_client,
     };
     let api = Router::new()
         .route("/devices", post(routes::register_device))
+        .route("/auth/code", post(accounts::start))
+        .route("/auth/verify", post(accounts::verify))
+        .route("/auth/sign-out", post(accounts::sign_out))
+        .route(
+            "/auth/sign-out-everywhere",
+            post(accounts::sign_out_everywhere),
+        )
         .route("/groups/{id}", put(routes::share_group))
         .route(
             "/groups/{id}/ops",

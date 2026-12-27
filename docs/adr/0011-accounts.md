@@ -94,3 +94,22 @@ The rest of this ADR is the technical design that follows from them.
   watch at the first external review.
 - Two accounts with the same person see the same balance as "mine". That is intended (a couple,
   or one person with two emails).
+
+## Addendum (2026-12-27, server sign-in)
+
+- `verify` also takes the `device_id`, because a phone may have no valid token: a new install, or a
+  session that was ended. A new id is registered in the same call. A known id needs its token, unless
+  it already belongs to the account signing in. Ids travel in every op, so an id alone never gives
+  access to somebody else's device. If the token it sent is valid it is kept, otherwise a new one is
+  returned.
+- A device signed in to one account can't move to another. The app signs out and starts with a new
+  device id, as signing out clears the phone anyway.
+- Signing out keeps the device's link to the account, so its old ops still have an author. A device
+  that never signed in can't sign out: it would have no way back.
+- Limits: 5 codes per email and hour, 10 per email and day, 20 per IP address (IPv6: per /64) and
+  hour, and a daily total for the server. With 5 guesses per code that is at most 50 guesses a day
+  against one email. Emails and addresses are stored as HMACs for this, for 24 hours.
+- Anyone can use up an email's codes for an hour by asking for them. We accept that: it only delays
+  signing in, and signed-in phones aren't affected.
+- Error codes: `sign_in_disabled`, `wrong_code` (wrong, expired, used up or never asked for: not
+  told apart), `email_failed`, and `limit_reached`, shared with receipt scanning.
