@@ -1700,6 +1700,16 @@
         }
       }
     },
+    "This version is too old to sync. Update the app; your changes are saved on this phone and will sync afterwards.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta versión es demasiado antigua para sincronizar. Actualiza la app; tus cambios están guardados en este móvil y se sincronizarán después."
+          }
+        }
+      }
+    },
     "This version of the app isn’t connected to a sync server yet.": {
       "localizations": {
         "es": {
@@ -1746,6 +1756,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Desactivar enlace de invitación"
+          }
+        }
+      }
+    },
+    "Update DiBillSion": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualiza DiBillSion"
           }
         }
       }

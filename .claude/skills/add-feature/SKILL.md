@@ -43,6 +43,8 @@ the percentage split (#123, #130, #131) needed no new field, no sync change and 
 - **Older apps drop ops whose field they don't know** (`TryFrom<WireOp>` fails, "callers drop
   such ops"). Testers update the APK by hand, so mixed versions are normal. Check what an old
   app shows when it misses the new op, and whether it ever re-reads it after updating.
+- So bump `CLIENT_VERSION` in `crates/dibill-proto` (ADR 0012), and don't let the new op be
+  written until the server's `DIBILL_MIN_CLIENT` has been raised to it.
 - New keys in the transaction `Body` JSON need `#[serde(default)]` so old bodies still parse.
 - A new SQLite column means appending to `MIGRATIONS` in `schema.rs` (never edit an existing
   entry); the server has its own `crates/dibill-server/migrations/`.

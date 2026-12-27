@@ -66,6 +66,8 @@ data class UiState(
     val invite: PendingInvite? = null,
     /** A receipt being read or reviewed in the open group. */
     val scan: ScanState? = null,
+    /** The server turned this version away (ADR 0012): nothing syncs until the app is updated. */
+    val updateRequired: Boolean = false,
 )
 
 sealed interface ScanState {
@@ -137,7 +139,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val minimum = launch { delay(450) }
             withContext(Dispatchers.IO) {
                 try {
-                    transport?.let { core.sync(it) }?.let(::noteUnshared)
+                    transport?.let { core.sync(it) }?.let(::noteSynced)
                 } catch (e: CoreException) {
                     _state.update { it.copy(error = describe(e)) }
                 }
@@ -217,7 +219,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         null
     }
 
-    /** Background sync: offline or server trouble stays quiet until the next try. */
+    private fun noteSynced(summary: SyncSummary) {
+        _state.update { it.copy(updateRequired = false) }
+        noteUnshared(summary)
+    }
+
     /** Says once that groups stopped syncing because the server no longer has them. */
     private fun noteUnshared(summary: SyncSummary) {
         if (summary.unshared > 0u) {
@@ -227,18 +233,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Background sync: offline or server trouble stays quiet until the next try. */
     private fun syncQuietly() {
         val t = transport ?: return
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val summary = core.sync(t)
-                noteUnshared(summary)
+                noteSynced(summary)
                 if (summary.pulled > 0u || summary.unshared > 0u) {
                     loadGroups()
                     _state.value.detail?.let { loadDetail(it.group.id) }
                 }
             } catch (e: CoreException) {
                 Log.i("DiBillSion", "background sync failed", e)
+                // Unlike the rest this won't fix itself, so say it once; the banner stays.
+                if (e.isUpdateRequired() && !_state.value.updateRequired) {
+                    _state.update { it.copy(error = describe(e)) }
+                }
             }
         }
     }
@@ -499,6 +510,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A message for the user in their language; English detail goes to the log only. */
     private fun describe(e: CoreException, joining: Boolean = false): String {
         val app = getApplication<Application>()
+        if (e.isUpdateRequired()) _state.update { it.copy(updateRequired = true) }
         val res = when (e) {
             is CoreException.NotFound -> R.string.err_not_found
             is CoreException.UnknownCurrency -> return app.getString(R.string.err_unknown_currency, e.code)
@@ -520,12 +532,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 "unreadable" -> R.string.err_unreadable
                 "provider_failed" -> R.string.err_provider_failed
                 "too_large" -> R.string.err_image
+                "update_required" -> R.string.err_update_required
                 else -> R.string.err_server
             }
         }
         Log.w("DiBillSion", "core error", e)
         return app.getString(res)
     }
+
+    private fun CoreException.isUpdateRequired() = this is CoreException.Server && code == "update_required"
 
     override fun onCleared() {
         if (coreLazy.isInitialized()) core.close()

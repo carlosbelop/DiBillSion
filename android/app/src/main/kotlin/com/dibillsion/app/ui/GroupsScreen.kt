@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -99,6 +100,9 @@ fun GroupsScreen(state: UiState, vm: AppViewModel) {
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (state.updateRequired) {
+                    item(key = "update") { UpdateNotice(Modifier.animateItem()) }
+                }
                 items(active, key = { it.id }) { g ->
                     GroupCard(g, state.memberCounts[g.id] ?: 0, g.id in state.sharedIds, vm, Modifier.animateItem()) {
                         vm.openGroup(g.id)
@@ -118,6 +122,23 @@ fun GroupsScreen(state: UiState, vm: AppViewModel) {
         }
     }
     ErrorDialog(state.error, vm::dismissError)
+}
+
+/** Stays while the server turns this version of the app away (ADR 0012). */
+@Composable
+private fun UpdateNotice(modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.update_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.err_update_required), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }
 
 @Composable

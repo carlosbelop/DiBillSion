@@ -26,6 +26,8 @@ pub enum AppError {
     Unreadable,
     #[error("the receipt reader is unavailable; try again later")]
     ProviderFailed,
+    #[error("this version of the app is too old; update it")]
+    UpdateRequired,
     #[error(transparent)]
     Db(#[from] tokio_postgres::Error),
     #[error(transparent)]
@@ -46,6 +48,7 @@ impl IntoResponse for AppError {
             Self::LimitReached(_) => (StatusCode::TOO_MANY_REQUESTS, ErrorCode::LimitReached),
             Self::Unreadable => (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::Unreadable),
             Self::ProviderFailed => (StatusCode::BAD_GATEWAY, ErrorCode::ProviderFailed),
+            Self::UpdateRequired => (StatusCode::UPGRADE_REQUIRED, ErrorCode::UpdateRequired),
             Self::Internal(_) | Self::Db(_) | Self::Pool(_) => {
                 (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal)
             }

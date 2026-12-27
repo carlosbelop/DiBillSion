@@ -57,6 +57,8 @@ final class AppModel {
     var path: [String] = []
     /// A message for the user; cleared when dismissed.
     var message: String?
+    /// The server turned this version away (ADR 0012): nothing syncs until the app is updated.
+    private(set) var updateRequired = false
     /// An invite ready for the share sheet; cleared once shown.
     var invite: PendingInvite?
     /// A receipt being read or reviewed.
@@ -104,7 +106,7 @@ final class AppModel {
         let started = Date()
         if let transport {
             let summary = await run { core in try core.sync(transport: transport) }
-            noteUnshared(summary)
+            noteSynced(summary)
         }
         await refreshGroups()
         if let id = detail?.group.id { await reload(id) }
@@ -392,6 +394,11 @@ final class AppModel {
     }
 
     /// Background sync: offline or server trouble stays quiet until the next try.
+    private func noteSynced(_ summary: SyncSummary?) {
+        if summary != nil { updateRequired = false }
+        noteUnshared(summary)
+    }
+
     /// Says once that groups stopped syncing because the server no longer has them.
     private func noteUnshared(_ summary: SyncSummary?) {
         guard let n = summary?.unshared, n > 0 else { return }
@@ -402,7 +409,7 @@ final class AppModel {
         guard let transport else { return }
         Task {
             let summary = await run(quiet: true) { core in try core.sync(transport: transport) }
-            noteUnshared(summary)
+            noteSynced(summary)
             if let summary, summary.pulled > 0 || summary.unshared > 0 {
                 await refreshGroups()
                 if let id = detail?.group.id { await reload(id) }
@@ -476,9 +483,19 @@ final class AppModel {
             apply(value)
             return value
         case .failure(let error):
-            if !quiet { message = Self.describe(error, joining: joining) }
+            let outdated = Self.isUpdateRequired(error)
+            // Even a quiet sync says this once: it won't fix itself. The notice stays.
+            if !quiet || (outdated && !updateRequired) {
+                message = Self.describe(error, joining: joining)
+            }
+            if outdated { updateRequired = true }
             return nil
         }
+    }
+
+    nonisolated static func isUpdateRequired(_ error: Error) -> Bool {
+        if case .Server(let code, _)? = error as? CoreError { return code == "update_required" }
+        return false
     }
 
     /// A message for the user in their language.
@@ -517,6 +534,8 @@ final class AppModel {
                 return String(localized: "Couldn’t read a receipt in that photo. Try again with the whole receipt flat, in focus and well lit.")
             case "provider_failed": return String(localized: "The receipt reader isn’t responding. Try again in a moment.")
             case "too_large": return String(localized: "Couldn’t open that image. Try another one.")
+            case "update_required":
+                return String(localized: "This version is too old to sync. Update the app; your changes are saved on this phone and will sync afterwards.")
             default: return String(localized: "The server couldn’t handle that right now. Try again in a moment.")
             }
         }

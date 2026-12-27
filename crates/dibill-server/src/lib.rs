@@ -4,6 +4,7 @@
 //! with a vision model for the apps (ADR 0008).
 
 mod auth;
+mod client;
 mod error;
 mod extract;
 mod receipts;
@@ -14,6 +15,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
+use axum::middleware;
 use axum::routing::{get, post, put};
 use deadpool_postgres::{Manager, ManagerConfig, RecyclingMethod};
 use dibill_proto::{API_PREFIX, MAX_BODY_BYTES, MAX_RECEIPT_BYTES};
@@ -21,6 +23,7 @@ use tokio_postgres::NoTls;
 use tower_http::compression::CompressionLayer;
 use tower_http::trace::TraceLayer;
 
+pub use client::min_client_from_env;
 pub use deadpool_postgres::Pool;
 pub use error::AppError;
 pub use receipts::Receipts;
@@ -41,6 +44,8 @@ pub struct AppState {
     pub db: Pool,
     pub receipts: Arc<Receipts>,
     pub site: Arc<Site>,
+    /// The lowest client version served (ADR 0012).
+    pub min_client: u32,
 }
 
 /// A connection pool for `config` (no TLS: the database is reached on a private network).
@@ -99,8 +104,14 @@ pub async fn migrate(pool: &Pool) -> Result<(), AppError> {
     Ok(())
 }
 
-/// The whole HTTP API on a migrated database.
-pub fn app(db: Pool, receipts: Receipts, site: Site) -> Router {
+/// The whole HTTP API on a migrated database, for clients from version `min_client` on.
+pub fn app(db: Pool, receipts: Receipts, site: Site, min_client: u32) -> Router {
+    let state = AppState {
+        db,
+        receipts: Arc::new(receipts),
+        site: Arc::new(site),
+        min_client,
+    };
     let api = Router::new()
         .route("/devices", post(routes::register_device))
         .route("/groups/{id}", put(routes::share_group))
@@ -125,7 +136,8 @@ pub fn app(db: Pool, receipts: Receipts, site: Site) -> Router {
             // Base64 grows the image by a third.
             post(receipts::scan)
                 .layer(DefaultBodyLimit::max(MAX_RECEIPT_BYTES / 3 * 4 + 64 * 1024)),
-        );
+        )
+        .layer(middleware::from_fn_with_state(state.clone(), client::check));
     Router::new()
         .route("/health", get(routes::health))
         .route("/join/{code}", get(site::join_page))
@@ -138,11 +150,7 @@ pub fn app(db: Pool, receipts: Receipts, site: Site) -> Router {
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http())
-        .with_state(AppState {
-            db,
-            receipts: Arc::new(receipts),
-            site: Arc::new(site),
-        })
+        .with_state(state)
 }
 
 #[cfg(test)]

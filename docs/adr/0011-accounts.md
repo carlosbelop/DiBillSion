@@ -72,7 +72,7 @@ The rest of this ADR is the technical design that follows from them.
   ones stay shared because the device keeps its token and memberships.
 - Until they sign in they can put it off, so nobody is locked out of their data by a bad
   connection or a mail outage. Once every tester has an account the server starts refusing
-  devices without one, using the minimum client version.
+  devices without one, using the minimum client version (ADR 0012).
 
 ### Deleting an account
 - Deletes the email, codes, sessions, memberships and claims. Ops, people and expenses stay; the

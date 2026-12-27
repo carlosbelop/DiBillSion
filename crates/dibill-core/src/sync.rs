@@ -7,8 +7,8 @@ use std::sync::Arc;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use dibill_proto::{
-    ApiError, Attachment, DeviceToken, Invite, Joined, MAX_PUSH_OPS, PullResult, PushOps,
-    RegisterDevice, WireOp,
+    ApiError, Attachment, CLIENT_VERSION, DeviceToken, Invite, Joined, MAX_PUSH_OPS, PullResult,
+    PushOps, RegisterDevice, WireOp,
 };
 use dibill_store::{GroupId, SyncOp};
 use serde::Serialize;
@@ -28,6 +28,8 @@ pub struct HttpRequest {
     pub body: Option<String>,
     /// How long to wait for the answer: short for sync, long for a receipt scan.
     pub timeout_secs: u32,
+    /// To send as the `X-DiBill-Client` header (ADR 0012).
+    pub client_version: u32,
 }
 
 /// Sync requests are small; past this the phone is as good as offline.
@@ -313,6 +315,7 @@ pub(crate) fn send_timed(
         token: token.map(str::to_owned),
         body,
         timeout_secs,
+        client_version: CLIENT_VERSION,
     })?;
     if (200..300).contains(&res.status) {
         return Ok(res.body);
@@ -476,6 +479,8 @@ mod tests {
     #[derive(Default)]
     struct FakeServer {
         offline: AtomicBool,
+        /// Turns every client away, as if the minimum were above ours.
+        too_old: AtomicBool,
         state: Mutex<FakeState>,
     }
 
@@ -589,6 +594,10 @@ mod tests {
                 return Err(TransportError::Offline {
                     reason: "airplane mode".into(),
                 });
+            }
+            assert_eq!(r.client_version, CLIENT_VERSION);
+            if self.too_old.load(Ordering::SeqCst) {
+                return Ok(err(426, "update_required"));
             }
             let mut s = self.state.lock().unwrap();
             let (path, query) = r.path.split_once('?').unwrap_or((&r.path, ""));
@@ -872,6 +881,28 @@ mod tests {
         // Kept: no network needed the second time.
         server.offline.store(true, Ordering::SeqCst);
         assert_eq!(b.receipt_image(server.clone(), photo).unwrap(), downloaded);
+    }
+
+    #[test]
+    fn a_client_turned_away_as_too_old_loses_nothing() {
+        let server = Arc::new(FakeServer::default());
+        let core = Core::in_memory().unwrap();
+        let g = core
+            .create_group("Flat".into(), None, GroupKindDto::Home, "EUR".into())
+            .unwrap();
+        core.share_group(server.clone(), g.clone()).unwrap();
+        core.add_member(g.clone(), "Ana".into()).unwrap();
+
+        server.too_old.store(true, Ordering::SeqCst);
+        assert!(matches!(
+            core.sync(server.clone()),
+            Err(CoreError::Server { code, .. }) if code == "update_required"
+        ));
+        assert!(core.is_shared(g.clone()).unwrap());
+
+        // After updating, the queued change goes out.
+        server.too_old.store(false, Ordering::SeqCst);
+        assert!(core.sync(server).unwrap().pushed > 0);
     }
 
     #[test]
