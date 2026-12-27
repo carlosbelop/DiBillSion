@@ -26,9 +26,11 @@ In order:
       interface with a development sender, the review account. (#154)
 - [x] **A3. Server: groups belong to accounts.** Move memberships and ownership when a device signs
       in; list my groups; claims ("who am I") with the names already chosen. (#156)
-- [ ] **(owner) A4. Email provider.** Pick one (preferably in the EU), create the account, add its
-      SPF/DKIM/DMARC records to `dibillsion.com`, and put the key in the server's `.env`. Then
-      write its sender. Doesn't block A2, A3 or A5; blocks releasing any of it to testers.
+- [ ] **A4. Email provider:** Scaleway Transactional Email ([ADR 0013](adr/0013-email-provider.md)).
+      - [x] Chosen, sender written, setup steps in [deploy/README §5](../deploy/README.md). (#158)
+      - [ ] **(owner)** Scaleway account, `mail.dibillsion.com` verified, DNS records in Cloudflare,
+            API key in the server's `.env`. Doesn't block A5; blocks releasing sign-in to testers.
+      - [ ] Deploy, and check that codes reach Gmail, Outlook and iCloud, and not the spam folder.
 - [ ] **A5. Core.** Sign in/out, upload every group, download the account's groups on a new phone,
       send and read claims, last-synced time.
 - [ ] **A6. Android**, then **A7. iOS** (en + es): sign-in screens; asking existing testers for
@@ -108,7 +110,8 @@ Proposed, to research and decide in an ADR:
     it isn't a regulated payment service;
   - account deletion: we keep the person's name and expenses in the group (the other members'
     shared accounts); is that acceptable for an erasure request?
-  - emails: legal basis, retention, and an agreement with the email provider;
+  - emails: legal basis, retention, and the agreement with the email provider (Scaleway, France),
+    which keeps recipients' addresses in its delivery log while our domain is active;
   - minimum age; cookie or tracking rules for the website `dibillsion.com`;
   - name and trademark: check "DiBillSion" (or the final name) before publishing;
   - if it will ever earn money: tax, invoicing and the stores' payment rules;

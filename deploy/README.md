@@ -101,22 +101,53 @@ Schema support, `RECEIPT_TIMEOUT_SECS` (default 60). The log says `receipt scann
 Each scan is a row in `receipt_scans` (time, model, tokens, no image):
 `docker compose exec db psql -U dibill -c "SELECT date_trunc('day', created_at) d, count(*), sum(input_tokens), sum(output_tokens) FROM receipt_scans GROUP BY 1 ORDER BY 1"`.
 
-## 5. Sign-in (off until there's an email provider)
+## 5. Sign-in emails (off until set up)
 
-Signing in emails a one-time code ([ADR 0011](../docs/adr/0011-accounts.md)). The only sender so far is
-`AUTH_MAIL=log`, which writes the codes to the server's log: **development only**, anyone who can read
-the log could sign in as anybody. Leave `AUTH_MAIL` empty on the real server until the provider is
-added (docs/TODO.md, A4). The settings that will go with it in the host's `.env`:
+Signing in emails a one-time code ([ADR 0011](../docs/adr/0011-accounts.md)) through Scaleway
+Transactional Email ([ADR 0013](../docs/adr/0013-email-provider.md)). Once, by the owner:
 
-```bash
-AUTH_SECRET=...                  # openssl rand -hex 32; changing it only voids codes already sent
-AUTH_MAIL_DAILY_LIMIT=200        # emails in any 24 h for everyone: protects the provider's quota
-AUTH_REVIEW_EMAIL=...            # store reviewers only: this address gets no email,
-AUTH_REVIEW_CODE=...             # and signs in with this fixed 6-digit code
-```
+1. **Account.** Create one at [console.scaleway.com](https://console.scaleway.com) with 2FA, and
+   validate the payment method and identity it asks for. 300 emails a month are free, then €0.25 per
+   1000. Create a project `dibillsion` and copy its **Project ID**.
+2. **Domain.** *Domains & Web Hosting → Transactional Email → Select a plan → Essential*, then *Add a
+   domain external to Scaleway*: `mail.dibillsion.com`.
+3. **DNS.** The domain's *DNS records* tab shows the exact values. In Cloudflare (*dibillsion.com →
+   DNS → Records*) add these four; TXT and MX records have no proxy to turn off:
 
-The per-address limit trusts the last entry of `X-Forwarded-For`, which Caddy writes. Never expose
-port 8080 directly.
+   | Type | Name | Value |
+   |---|---|---|
+   | TXT | `mail` | `v=spf1 include:_spf.tem.scaleway.com -all` |
+   | TXT | the DKIM name from the console, without the final `.dibillsion.com` | the DKIM value |
+   | TXT | `_dmarc.mail` | `v=DMARC1; p=none` |
+   | MX | `mail` | `blackhole.tem.scaleway.com`, priority 10 (replies are discarded) |
+
+   Then verify the domain in the console; it can take up to 48 hours. Leave the existing records
+   alone. After a few weeks without trouble, change `p=none` to `p=quarantine`.
+4. **Key.** In *IAM*, create an application `dibillsion-server`, a policy for it with only the
+   permission set `TransactionalEmailEmailApiCreate` on that project, and an API key. If the key has
+   an expiry date, put it in your calendar: sign-in stops working that day. If you limit the key by
+   IP address, use the server's.
+5. **Server.** Add to the host's `.env` (only there: never in git or in a chat), then deploy:
+
+   ```bash
+   AUTH_MAIL=scaleway
+   AUTH_MAIL_KEY=...                         # the API key's secret key
+   AUTH_MAIL_PROJECT=...                     # the Project ID
+   AUTH_MAIL_FROM=hola@mail.dibillsion.com   # any name at the verified domain
+   AUTH_SECRET=...                           # openssl rand -hex 32; changing it only voids codes already sent
+   ```
+
+Check it: `curl -i https://api.dibillsion.com/v1/auth/code -H 'content-type: application/json' -d '{"email":"you@example.com","lang":"es"}'`
+answers 204 and the email arrives. On `email_failed`, the server's log has the provider's reason.
+Try a Gmail and an Outlook address and look in spam too.
+
+Optional: `AUTH_MAIL_DAILY_LIMIT` (default 200 emails in any 24 h for everyone, which caps the cost),
+and for store reviewers `AUTH_REVIEW_EMAIL` with `AUTH_REVIEW_CODE`: that address gets no email and
+signs in with that fixed 6-digit code.
+
+`AUTH_MAIL=log` writes the codes to the log instead: development only, as anyone who can read the log
+could sign in as anybody. The per-address limit trusts the last entry of `X-Forwarded-For`, which
+Caddy writes: never expose port 8080 directly.
 
 ## Operations
 

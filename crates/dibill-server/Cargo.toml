@@ -16,6 +16,8 @@ dibill-proto.workspace = true
 dibill-receipt = { workspace = true, features = ["http"] }
 getrandom = "0.3"
 hmac = "0.13"
+reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.11"

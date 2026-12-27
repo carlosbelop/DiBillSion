@@ -30,7 +30,7 @@ pub use accounts::Accounts;
 pub use client::min_client_from_env;
 pub use deadpool_postgres::Pool;
 pub use error::AppError;
-pub use mail::{Email, Mailer};
+pub use mail::{Email, Mailer, Scaleway};
 pub use receipts::Receipts;
 pub use site::Site;
 

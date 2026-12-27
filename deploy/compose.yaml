@@ -35,6 +35,9 @@ services:
       DIBILL_MIN_CLIENT: ${DIBILL_MIN_CLIENT:-}
       # Sign-in with an emailed code (README §5); off while AUTH_MAIL is empty.
       AUTH_MAIL: ${AUTH_MAIL:-}
+      AUTH_MAIL_KEY: ${AUTH_MAIL_KEY:-}
+      AUTH_MAIL_PROJECT: ${AUTH_MAIL_PROJECT:-}
+      AUTH_MAIL_FROM: ${AUTH_MAIL_FROM:-}
       AUTH_SECRET: ${AUTH_SECRET:-}
       AUTH_MAIL_DAILY_LIMIT: ${AUTH_MAIL_DAILY_LIMIT:-}
       AUTH_REVIEW_EMAIL: ${AUTH_REVIEW_EMAIL:-}
