@@ -2,9 +2,10 @@
 
 > What **DiBillSion** does: features, flows, data model and calculation rules (milestone M1).
 >
-> Status: **v2.2** (v2 approved by the owner on 2026-10-25, closes M1; v2.1 adds the percentage
+> Status: **v3.0** (v2 approved by the owner on 2026-10-25, closes M1; v2.1 adds the percentage
 > split from the owner's tester feedback of 2026-11-10; v2.2 adds "My summary" and moves the
-> group's people into its menu, owner request of 2026-11-23). Items marked **(open)** are product
+> group's people into its menu, owner request of 2026-11-23; v3.0 makes an account required, owner
+> decision of 2026-12-27, not built yet: see TODO, A). Items marked **(open)** are product
 > decisions still to make. Changes from now on go through a PR that bumps the version.
 
 ## 1. Features
@@ -12,9 +13,9 @@
 ### 1.1 v1 (MVP, milestones M3–M6)
 - **Groups.** Create, rename, archive, restore and delete a group. A group has a name, an
   optional emoji, a kind (trip, home, couple, event, project, other) and one base currency.
-- **Members.** Named participants inside a group. A member may later be claimed by a real
-  user account; until then it is a placeholder anyone in the group can act for. On each
-  device the user picks "who I am" in the group, and can change it.
+- **Members.** Named participants inside a group; anyone in the group can act for any of them.
+  Each user picks "who I am" in the group and can change it. Several users may pick the same
+  person; the picker shows which names somebody has already chosen.
 - **Transactions**, three kinds:
   - *Expense*: one member paid for something shared by some members.
   - *Income*: one member received money that belongs to some members (a refund, a deposit
@@ -47,9 +48,11 @@
   can turn the link off or regenerate it.
 - **Attachments (M6).** Photos or PDFs on a transaction (camera or gallery).
 - **Export (M6).** CSV of all transactions, and a PDF summary with balances.
-- **Accounts.** Optional. Without an account the user keeps groups on one device and can
-  still join shared groups. Signing in (email link, Sign in with Apple, Google) syncs groups
-  across devices. Account and data deletion inside the app.
+- **Accounts.** Required. Signing in takes an email address and the one-time code sent to it;
+  there are no passwords. All the user's groups sync to their account and appear on every device
+  they sign in on. Once signed in, everything already on the device stays usable offline, with a
+  warning that it may not be up to date. Sign out on this device or everywhere. Account deletion
+  and data export inside the app (ADR 0011).
 - **Languages:** English and Spanish at launch.
 
 ### 1.2 Exact to the cent (all milestones)
@@ -66,7 +69,7 @@ shares and rounding each balance on its own would leave such cents behind.)
 
 ## 2. User flows
 
-1. **First run.** Create a group: name, base currency (defaults to the device locale's
+1. **First run.** Sign in: email → code from the email. Then create a group: name, base currency (defaults to the device locale's
    currency), member names including "me". Optionally invite now (link, QR) or later.
 2. **Add an expense.** Amount → title → paid by (defaults to "me") → date (today) → split
    (equally among everyone by default) → optional category, currency, attachment. Save works
@@ -77,8 +80,9 @@ shares and rounding each balance on its own would leave such cents behind.)
    ("you owe", "you are owed", "settled"). Suggested reimbursements are listed below.
 5. **Settle.** Tapping a suggestion offers "mark as paid", which records a transfer for that
    amount. The amount can be edited (partial payment).
-6. **Join a group.** Open an invite link → pick "who I am" among placeholders, or join as a
-   new member.
+6. **Join a group.** Open an invite link → sign in if needed → pick "who I am" among the group's
+   people (names somebody already chose are marked, and can still be picked), or join as a new
+   member.
 7. **Remove a member.** Only possible when their balance is zero and they are not in any
    transaction; otherwise the member can be *deactivated*: hidden from new splits, kept in
    history and balances. (Deliberately different from silently redistributing their share.)
@@ -94,7 +98,9 @@ Base: [PLAN §3.4](PLAN.md), refined:
 
 ```
 Group(id, name, emoji?, kind, base_currency, created_at, archived_at?, invite_token?, invite_enabled)
-Member(id, group_id, display_name, user_id?, status: active|inactive, created_at)
+Member(id, group_id, display_name, status: active|inactive, created_at)
+User(id, email, created_at)                              -- server only
+Claim(user_id, group_id, member_id)                      -- "who I am"; not unique per member
 Transaction(id, group_id, kind: expense|income|transfer, title, payer_id, currency,
             fx_rate_to_base?, date, category_id?, created_by?, receipt_id?, created_at, updated_at)
   -- fx_rate_to_base is null when currency == base currency
@@ -178,6 +184,11 @@ language, locale or member names. Ties are broken by member id.
   paid) ask for confirmation first.
 - **Removing a member** keeps their past shares and their balance as they are; nothing is spread over
   the others (see flow 7).
+- **Offline:** a banner says so and when the group last synced. Signing in for the first time
+  needs a connection.
+- **Signing out with changes not uploaded yet:** the user is warned that they would be lost.
+- **Deleted account:** it is only separated from the person's name in each group. The person, their
+  expenses and everyone's balances stay as they are.
 - **Invite link turned off:** opening it shows "link no longer valid".
 - **Receipt items with discounts (M7):** negative lines are folded into the item they apply to
   before splitting; a receipt never yields a negative item.
@@ -188,5 +199,5 @@ language, locale or member names. Ties are broken by member id.
 - Shared photo albums per group.
 - Importing from other apps (may come after v1).
 - Multiple payers in one transaction (use several transactions).
-- Ads, in-app purchases and social logins beyond Google and Apple (to be decided before M8).
+- Ads, in-app purchases, passwords and social logins (Apple, Google; may come after v1).
 - Recurring expenses (open: check whether users expect them).
