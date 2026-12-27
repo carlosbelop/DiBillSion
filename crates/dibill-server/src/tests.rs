@@ -16,6 +16,7 @@ use crate::{Accounts, Pool, Receipts, Site, app, migrate, pool};
 
 mod accounts;
 mod attachments;
+mod membership;
 mod receipts;
 mod site;
 

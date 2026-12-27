@@ -5,11 +5,11 @@ use std::sync::{Arc, Mutex};
 use super::*;
 use crate::{Email, Mailer};
 
-type Outbox = Arc<Mutex<Option<Vec<Email>>>>;
+pub(super) type Outbox = Arc<Mutex<Option<Vec<Email>>>>;
 
 const SECRET: &str = "0123456789abcdef0123456789abcdef";
 
-async fn setup(daily_limit: u32) -> Option<(TestDb, Outbox)> {
+pub(super) async fn setup(daily_limit: u32) -> Option<(TestDb, Outbox)> {
     let mut db = TestDb::new().await?;
     let outbox: Outbox = Arc::new(Mutex::new(Some(Vec::new())));
     let accounts = Accounts::new(
@@ -30,7 +30,7 @@ async fn setup(daily_limit: u32) -> Option<(TestDb, Outbox)> {
 }
 
 /// The code in the last email sent.
-fn last_code(outbox: &Outbox) -> String {
+pub(super) fn last_code(outbox: &Outbox) -> String {
     let outbox = outbox.lock().unwrap();
     let email = outbox.as_ref().unwrap().last().unwrap();
     email.subject.split(' ').next().unwrap().to_owned()
@@ -41,7 +41,7 @@ fn other_than(code: &str) -> &'static str {
 }
 
 impl TestDb {
-    async fn ask(&self, email: &str, ip: &str) -> StatusCode {
+    pub(super) async fn ask(&self, email: &str, ip: &str) -> StatusCode {
         let req = Request::post("/v1/auth/code")
             .header("content-type", "application/json")
             .header("x-forwarded-for", ip)
@@ -50,7 +50,7 @@ impl TestDb {
         self.app.clone().oneshot(req).await.unwrap().status()
     }
 
-    async fn verify(
+    pub(super) async fn verify(
         &self,
         email: &str,
         code: &str,
@@ -70,7 +70,7 @@ impl TestDb {
     }
 
     /// Runs SQL on the test's database.
-    async fn sql(&self, sql: &str) {
+    pub(super) async fn sql(&self, sql: &str) {
         self.pool
             .get()
             .await

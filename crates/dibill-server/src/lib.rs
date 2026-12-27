@@ -9,6 +9,7 @@ mod client;
 mod error;
 mod extract;
 mod mail;
+mod membership;
 mod receipts;
 mod routes;
 mod site;
@@ -39,6 +40,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0002_receipts.sql"),
     include_str!("../migrations/0003_attachments.sql"),
     include_str!("../migrations/0004_accounts.sql"),
+    include_str!("../migrations/0005_account_groups.sql"),
 ];
 
 /// Arbitrary key for the advisory lock that serializes concurrent migrations.
@@ -133,6 +135,12 @@ pub fn app(
         .route(
             "/auth/sign-out-everywhere",
             post(accounts::sign_out_everywhere),
+        )
+        .route("/groups", get(membership::list))
+        .route("/groups/{id}/claims", get(membership::claims))
+        .route(
+            "/groups/{id}/claim",
+            put(membership::claim).delete(membership::unclaim),
         )
         .route("/groups/{id}", put(routes::share_group))
         .route(

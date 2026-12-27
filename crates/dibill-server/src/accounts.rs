@@ -1,5 +1,5 @@
 //! Signing in with an emailed one-time code, and signing out (ADR 0011). The session is the
-//! device's bearer token; signing in links the device to an account.
+//! device's bearer token; signing in links the device to an account, which takes over its groups.
 
 use std::fmt;
 use std::net::IpAddr;
@@ -15,6 +15,7 @@ use uuid::Uuid;
 use crate::auth::{Caller, Device, hash, new_token};
 use crate::extract::Body;
 use crate::mail::{Email, Mailer};
+use crate::membership::adopt;
 use crate::{AppError, AppState};
 
 const CODE_MINUTES: i32 = 10;
@@ -398,6 +399,7 @@ pub async fn verify(
             token
         }
     };
+    adopt(&tx, req.device_id, user).await?;
     tx.commit().await?;
     Ok(Json(SignedIn { token, email }))
 }

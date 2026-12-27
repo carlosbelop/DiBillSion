@@ -129,6 +129,40 @@ pub struct SignedIn {
     pub email: String,
 }
 
+/// `GET /v1/groups`: the groups of the account, or of a device that hasn't signed in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GroupList {
+    pub groups: Vec<GroupEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GroupEntry {
+    pub id: Uuid,
+    /// Whether the caller owns it, and so manages its invite link.
+    pub owner: bool,
+}
+
+/// `PUT /v1/groups/{id}/claim`: "who am I" in the group (ADR 0011).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClaimMember {
+    pub member_id: Uuid,
+}
+
+/// `GET /v1/groups/{id}/claims`: the people at least one account has chosen to be.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Claims {
+    pub claims: Vec<Claim>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Claim {
+    pub member_id: Uuid,
+    /// How many accounts chose this person, the caller's included.
+    pub accounts: u32,
+    /// Whether the caller's account is one of them.
+    pub mine: bool,
+}
+
 /// `POST /v1/groups/{id}/ops`
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PushOps {

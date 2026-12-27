@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use crate::auth::{Device, hash, new_token};
 use crate::extract::{Body, Path, Query};
+use crate::membership::{account_of, add_member, require_member};
 use crate::{AppError, AppState};
 
 pub async fn health(State(s): State<AppState>) -> Result<&'static str, AppError> {
@@ -48,44 +49,23 @@ pub async fn share_group(
 ) -> Result<StatusCode, AppError> {
     let mut client = s.db.get().await?;
     let tx = client.transaction().await?;
+    let account = account_of(&tx, me).await?;
+    let device = account.is_none().then_some(me);
     let created = tx
         .execute(
-            "INSERT INTO groups (id, owner) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING",
-            &[&group, &me],
+            "INSERT INTO groups (id, owner, owner_user) VALUES ($1, $2, $3)
+             ON CONFLICT (id) DO NOTHING",
+            &[&group, &device, &account],
         )
         .await?
         == 1;
     if created {
-        tx.execute(
-            "INSERT INTO group_members (group_id, device_id) VALUES ($1, $2)",
-            &[&group, &me],
-        )
-        .await?;
+        add_member(&tx, group, me, account).await?;
         tx.commit().await?;
         return Ok(StatusCode::CREATED);
     }
     require_member(&tx, group, me).await?;
     Ok(StatusCode::OK)
-}
-
-/// `Ok` for members; `NotFound` for unknown groups, `Forbidden` for others.
-async fn require_member(
-    db: &impl GenericClient,
-    group: Uuid,
-    device: Uuid,
-) -> Result<(), AppError> {
-    let row = db
-        .query_opt(
-            "SELECT EXISTS (SELECT 1 FROM group_members WHERE group_id = $1 AND device_id = $2)
-             FROM groups WHERE id = $1",
-            &[&group, &device],
-        )
-        .await?;
-    match row.map(|r| r.get::<_, bool>(0)) {
-        None => Err(AppError::NotFound("no such group")),
-        Some(false) => Err(AppError::Forbidden("not a member of this group")),
-        Some(true) => Ok(()),
-    }
 }
 
 fn entity_str(kind: EntityKind) -> &'static str {
@@ -232,7 +212,7 @@ pub async fn pull_ops(
     Ok(Json(PullResult { ops, cursor, more }))
 }
 
-/// Locks the group's row and checks that `device` owns it.
+/// Locks the group's row and checks that `device`, or its account, owns it.
 async fn lock_owned(
     db: &impl GenericClient,
     group: Uuid,
@@ -240,17 +220,20 @@ async fn lock_owned(
 ) -> Result<Option<String>, AppError> {
     let row = db
         .query_opt(
-            "SELECT owner, invite_code FROM groups WHERE id = $1 FOR UPDATE",
-            &[&group],
+            "SELECT invite_code,
+                    coalesce(owner = $2,
+                             owner_user = (SELECT user_id FROM devices WHERE id = $2), false)
+             FROM groups WHERE id = $1 FOR UPDATE",
+            &[&group, &device],
         )
         .await?
         .ok_or(AppError::NotFound("no such group"))?;
-    if row.get::<_, Uuid>(0) != device {
+    if !row.get::<_, bool>(1) {
         return Err(AppError::Forbidden(
             "only the group's owner manages its invite link",
         ));
     }
-    Ok(row.get(1))
+    Ok(row.get(0))
 }
 
 /// `POST /v1/groups/{id}/invites`: the group's invite code, made on first use.
@@ -302,18 +285,16 @@ pub async fn join(
     Device(me): Device,
     Path(code): Path<String>,
 ) -> Result<Json<Joined>, AppError> {
-    let client = s.db.get().await?;
-    let group: Uuid = client
+    let mut client = s.db.get().await?;
+    let tx = client.transaction().await?;
+    let group: Uuid = tx
         .query_opt("SELECT id FROM groups WHERE invite_code = $1", &[&code])
         .await?
         .ok_or(AppError::NotFound("this invite link is not valid"))?
         .get(0);
-    client
-        .execute(
-            "INSERT INTO group_members (group_id, device_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
-            &[&group, &me],
-        )
-        .await?;
+    let account = account_of(&tx, me).await?;
+    add_member(&tx, group, me, account).await?;
+    tx.commit().await?;
     Ok(Json(Joined { group_id: group }))
 }
 
