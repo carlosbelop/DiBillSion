@@ -17,3 +17,4 @@ Never edit an accepted ADR's decision. Write a new one that supersedes it.
 | [0010](0010-receipt-photos.md) | Receipt photos attached to expenses | accepted |
 | [0011](0011-accounts.md) | Accounts with an emailed one-time code | accepted |
 | [0012](0012-minimum-client.md) | Minimum client version | accepted |
+| [0013](0013-email-provider.md) | Email through Scaleway Transactional Email | accepted |

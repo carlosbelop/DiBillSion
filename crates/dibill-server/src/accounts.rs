@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use crate::auth::{Caller, Device, hash, new_token};
 use crate::extract::Body;
-use crate::mail::{Email, Mailer};
+use crate::mail::{Email, Mailer, Scaleway};
 use crate::membership::adopt;
 use crate::{AppError, AppState};
 
@@ -89,7 +89,8 @@ impl Accounts {
         })))
     }
 
-    /// From `AUTH_MAIL` (`log` writes the emails to the log, for development; unset: sign-in is
+    /// From `AUTH_MAIL` (`scaleway`, with `AUTH_MAIL_KEY`, `AUTH_MAIL_PROJECT` and
+    /// `AUTH_MAIL_FROM`; `log` writes the emails to the log, for development; unset: sign-in is
     /// off), `AUTH_SECRET`, `AUTH_MAIL_DAILY_LIMIT` (default 200) and, for store reviewers,
     /// `AUTH_REVIEW_EMAIL` with `AUTH_REVIEW_CODE`.
     ///
@@ -105,7 +106,24 @@ impl Accounts {
         let mailer = match var("AUTH_MAIL").as_deref() {
             None => return Ok(Self::disabled()),
             Some("log") => Mailer::Log,
-            Some(_) => return Err(AppError::Internal("AUTH_MAIL is log or unset".into())),
+            Some("scaleway") => {
+                let need = |name: &str| {
+                    var(name).ok_or_else(|| {
+                        AppError::Internal(format!("AUTH_MAIL=scaleway needs {name}"))
+                    })
+                };
+                let project = need("AUTH_MAIL_PROJECT")?.parse().map_err(|_| {
+                    AppError::Internal("AUTH_MAIL_PROJECT is the project's id, a UUID".into())
+                })?;
+                let from = normalize(&need("AUTH_MAIL_FROM")?)
+                    .map_err(|_| AppError::Internal("AUTH_MAIL_FROM is an email address".into()))?;
+                Mailer::Scaleway(Scaleway::new(need("AUTH_MAIL_KEY")?, project, from)?)
+            }
+            Some(_) => {
+                return Err(AppError::Internal(
+                    "AUTH_MAIL is scaleway, log or unset".into(),
+                ));
+            }
         };
         let daily_limit = var("AUTH_MAIL_DAILY_LIMIT").map_or(Ok(200), |v| {
             v.parse().map_err(|_| {
@@ -207,23 +225,28 @@ fn client_net(headers: &HeaderMap) -> String {
     }
 }
 
+/// The code opens the text, so it shows in the notification without being in the subject.
 fn code_email(to: String, code: &str, spanish: bool) -> Email {
     let (subject, body) = if spanish {
         (
-            format!("{code} es tu código de DiBillSion"),
+            "Tu código para entrar en DiBillSion",
             format!(
-                "Tu código para entrar en DiBillSion es {code}\n\nCaduca en {CODE_MINUTES} minutos y solo sirve una vez. No se lo des a nadie.\n\nSi no lo has pedido tú, puedes ignorar este correo.\n"
+                "{code} es tu código para entrar en DiBillSion.\n\nCaduca en {CODE_MINUTES} minutos y solo sirve una vez. No se lo des a nadie.\n\nSi no lo has pedido tú, puedes ignorar este correo.\n"
             ),
         )
     } else {
         (
-            format!("{code} is your DiBillSion code"),
+            "Your code to sign in to DiBillSion",
             format!(
-                "Your code to sign in to DiBillSion is {code}\n\nIt expires in {CODE_MINUTES} minutes and works once. Don't share it with anyone.\n\nIf you didn't ask for it, you can ignore this email.\n"
+                "{code} is your code to sign in to DiBillSion.\n\nIt expires in {CODE_MINUTES} minutes and works once. Don't share it with anyone.\n\nIf you didn't ask for it, you can ignore this email.\n"
             ),
         )
     };
-    Email { to, subject, body }
+    Email {
+        to,
+        subject: subject.into(),
+        body,
+    }
 }
 
 /// `POST /v1/auth/code`: emails a sign-in code. The answer never depends on whether the email
@@ -298,7 +321,10 @@ pub async fn start(
 
     if review.is_none() {
         let spanish = req.lang.as_deref().is_some_and(|l| l.starts_with("es"));
-        config.mailer.send(&code_email(email, &code, spanish))?;
+        config
+            .mailer
+            .send(&code_email(email, &code, spanish))
+            .await?;
     }
     Ok(StatusCode::NO_CONTENT)
 }

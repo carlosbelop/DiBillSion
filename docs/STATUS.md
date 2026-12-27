@@ -105,7 +105,8 @@ Exit criterion: two devices converge after offline edits. Design: [ADR 0004](adr
 - [x] Minimum client version ([ADR 0012](adr/0012-minimum-client.md)): the apps send `X-DiBill-Client`, the server turns away versions below `DIBILL_MIN_CLIENT` (default: none) with `update_required`, and both apps show an "update the app" notice while everything stays usable and queued on the phone. ([#151](https://github.com/carlosbelop/DiBillSion/issues/151))
 - [x] Server sign-in with an emailed 6-digit code (ADR 0011 and its addendum): `POST /v1/auth/code`, `/verify`, `/sign-out`, `/sign-out-everywhere`; codes last 10 minutes, work once and die after 5 wrong guesses; limits per email, per IP and for the whole server; review account for the stores. Off unless `AUTH_MAIL` is set, and the only sender so far writes to the log (development). No app uses it yet. ([#154](https://github.com/carlosbelop/DiBillSion/issues/154))
 - [x] Server: groups belong to accounts (ADR 0011, second addendum). Signing in moves the phone's memberships and owned groups to the account, so every phone on it has them; `GET /v1/groups` lists them for a new phone; "who am I" claims show which names somebody already chose, without saying who. Phones that haven't signed in work as before. ([#156](https://github.com/carlosbelop/DiBillSion/issues/156))
-- [ ] Next: sign-in, all-groups sync and claims in the core (TODO A5). Before testers can use it: an email provider (A4, owner).
+- [x] Emails through Scaleway Transactional Email (France, [ADR 0013](adr/0013-email-provider.md)): sender for its HTTPS API, code in the body and not in the subject. Tested against a stand-in; not yet with a real account. ([#158](https://github.com/carlosbelop/DiBillSion/issues/158))
+- [ ] Next: sign-in, all-groups sync and claims in the core (TODO A5). Before testers can use it: the Scaleway account (below).
 
 ### Owner request (2026-11-23)
 - [x] "My summary" tab on both apps, where the People tab was: what I've spent (my share of every expense, base currency) and my % of the group's spending, then *Expenses I paid* and *Expenses I'm in*, each opening the expense; a receipt is one row with "you're in some/every item". People moved to the group menu (⋯) as *Participants*. Numbers from the new core call `my_summary` (domain `member_share`, `basis_points`; SPEC v2.2). Android checked on the Pixel (summary, opening an expense and coming back to the same tab, Participants); iOS SwiftUI checked by the macOS CI only. ([#140](https://github.com/carlosbelop/DiBillSion/pull/140))
@@ -152,6 +153,7 @@ The dev password is local-only; never reuse it for a hosted database.
 - No Kotlin or Swift linter (ktlint/detekt, SwiftLint/swift-format) yet; only Rust is linted.
 
 ## Needs the owner (open requests)
+- **Email provider account** (needed before testers can sign in): Scaleway account, DNS records and API key, steps in [deploy/README §5](../deploy/README.md).
 - **TestFlight testers**: one friend is an internal tester; add the other flatmates the same way when they want it ([ios/README.md § TestFlight](../ios/README.md#testflight), step 5).
 - **Raspberry Pi** (retired): if you switch it on, tell me so I can stop its old stack (`docker compose down` in `~/dibillsion`), or run that yourself.
 - **Android keystore backup**: put `~/.config/dibillsion/android-release.jks` and its `.properties` file in a password manager.

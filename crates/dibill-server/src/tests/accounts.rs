@@ -33,7 +33,7 @@ pub(super) async fn setup(daily_limit: u32) -> Option<(TestDb, Outbox)> {
 pub(super) fn last_code(outbox: &Outbox) -> String {
     let outbox = outbox.lock().unwrap();
     let email = outbox.as_ref().unwrap().last().unwrap();
-    email.subject.split(' ').next().unwrap().to_owned()
+    email.body.split(' ').next().unwrap().to_owned()
 }
 
 fn other_than(code: &str) -> &'static str {
@@ -343,8 +343,9 @@ async fn review_account_language_and_failures() {
         .await;
     let mail = outbox.lock().unwrap().as_ref().unwrap()[0].clone();
     assert_eq!(mail.to, "ana@example.com");
-    assert!(mail.subject.ends_with("es tu código de DiBillSion"));
-    assert!(mail.body.contains(&last_code(&outbox)));
+    assert_eq!(mail.subject, "Tu código para entrar en DiBillSion");
+    assert!(mail.body.contains("es tu código"));
+    assert_eq!(last_code(&outbox).len(), 6);
 
     *outbox.lock().unwrap() = None;
     let ask = json!({ "email": "bea@example.com" });
