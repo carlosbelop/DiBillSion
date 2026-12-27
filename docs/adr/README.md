@@ -15,4 +15,5 @@ Never edit an accepted ADR's decision. Write a new one that supersedes it.
 | [0008](0008-receipt-scanning.md) | Receipt scanning through any OpenAI-compatible vision model | accepted |
 | [0009](0009-item-membership-ops.md) | Item membership synced per item and person | accepted |
 | [0010](0010-receipt-photos.md) | Receipt photos attached to expenses | accepted |
+| [0011](0011-accounts.md) | Accounts with an emailed one-time code | accepted |
 | [0012](0012-minimum-client.md) | Minimum client version | accepted |
