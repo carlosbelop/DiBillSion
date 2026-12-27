@@ -14,29 +14,31 @@ Today a device is anonymous: the server only knows a random device token (ADR 00
 I" is a per-device, unsynced choice. To know *who* edited something across devices, people need
 accounts.
 
-- [ ] **(owner)** Decide the sign-in method. The owner's request is email + username +
-      password. SPEC §1.1 says accounts are optional and plans email link, Sign in with Apple and
-      Google. Choose between, or combine:
-      - email + password: needs password reset and email verification, so a transactional email
-        provider **(owner: account, maybe cost)**;
-      - email link or one-time code (no password to leak or forget; same email provider);
-      - passkeys;
-      - Sign in with Apple / Google. If Google sign-in is offered, Apple requires Sign in with
-        Apple (or an equivalent privacy-preserving option) too.
-- [ ] Decide whether accounts stay optional (offline-only use keeps working) or become required
-      for shared groups. Update SPEC.
-- [ ] ADR: account model, how an account links to a group member (replaces the device-local
-      "who am I" for signed-in users), sessions and tokens, and how existing anonymous devices
-      and their groups move into an account without losing data.
-- [ ] Server: `users` table, password hashing with Argon2id if passwords are used, login rate
-      limits and lockout, session or refresh tokens stored hashed (as device tokens already are),
-      log out everywhere.
-- [ ] Apps: sign up, sign in, sign out, forgot password, change email/password, in Android and
-      iOS, en + es.
-- [ ] **Account and data deletion inside the app.** Both stores require it once accounts exist.
-      Decide what happens to the shared group history of a deleted user: anonymise the name and
-      keep the amounts, so the other members' balances still add up.
-- [ ] Data export for the user (GDPR access and portability): CSV or JSON of their groups.
+Decided by the owner on 2026-12-27 (design in [ADR 0011](adr/0011-accounts.md), behaviour in SPEC
+v3): email + one-time code, account required, offline use after signing in, "who am I" stays.
+
+In order:
+- [ ] **A1. Minimum client version** on the server and an "update the app" notice (was in G). Goes
+      first: older apps silently drop what they don't know.
+- [ ] **A2. Server: sign-in.** `users` and codes tables, `POST /auth/code` and `/auth/verify`, code
+      expiry and attempts, limits per email and per IP, sign out here and everywhere, a mail
+      interface with a development sender, the review account.
+- [ ] **A3. Server: groups belong to accounts.** Move memberships and ownership when a device signs
+      in; list my groups; claims ("who am I") with the names already chosen.
+- [ ] **(owner) A4. Email provider.** Pick one (preferably in the EU), create the account, add its
+      SPF/DKIM/DMARC records to `dibillsion.com`, and put the key in the server's `.env`. Then
+      write its sender. Doesn't block A2, A3 or A5; blocks releasing any of it to testers.
+- [ ] **A5. Core.** Sign in/out, upload every group, download the account's groups on a new phone,
+      send and read claims, last-synced time.
+- [ ] **A6. Android**, then **A7. iOS** (en + es): sign-in screens; asking existing testers for
+      their email without touching their groups; offline banner with the last sync; names already
+      chosen in the "who am I" picker; account screen (email, sign out, sign out everywhere).
+- [ ] **A8. Delete my account** in the app (both stores require it): separates the account from
+      its person in each group and leaves the expenses alone.
+- [ ] **A9. Data export** (GDPR access and portability): CSV or JSON of my groups.
+- [ ] **A10.** Require an account on the server once every tester has one.
+- [ ] Later: change my email; Sign in with Apple and Google (offering Google means offering
+      Apple or an equivalent too); passkeys.
 
 ## B. Editing and history
 
@@ -63,8 +65,7 @@ accounts.
 - [ ] **"Who am I" / "Cambiar quién soy" placement** (owner's item 5). Proposal: move it into
       the *Participantes* screen (reached from the ⋯ menu since the "Mi Resumen" work), as a
       "This is me" action on a person's row, plus a short entry in the ⋯ menu that opens it.
-      With accounts (A) it becomes "link my account to this person", so design it with that
-      in mind.
+      The names already chosen by others are marked there too (A6/A7).
 
 ## D. Server security (owner's item 4)
 
@@ -78,7 +79,7 @@ Proposed, to research and decide in an ADR:
       restrict SSH to known IPs or put it behind Tailscale.
 - [ ] `fail2ban` (or equivalent) for SSH; rate limits in the server: device registration per IP,
       pushes per device, logins per account and IP (STATUS: "Server hardening").
-- [ ] Encryption at rest: encrypt backups (`age` or `gpg`) before they leave the server and on
+- [ ] **Before accounts go live** (the server will hold emails). Encryption at rest: encrypt backups (`age` or `gpg`) before they leave the server and on
       the Windows PC; decide on an encrypted volume for the database. Receipt photos are personal
       data stored on the server.
 - [ ] Encryption in transit is done (TLS). Add HSTS and security headers in Caddy.
@@ -104,6 +105,9 @@ Proposed, to research and decide in an ADR:
     contain;
   - terms of use and liability (the app calculates who owes whom but moves no money); confirm
     it isn't a regulated payment service;
+  - account deletion: we keep the person's name and expenses in the group (the other members'
+    shared accounts); is that acceptable for an erasure request?
+  - emails: legal basis, retention, and an agreement with the email provider;
   - minimum age; cookie or tracking rules for the website `dibillsion.com`;
   - name and trademark: check "DiBillSion" (or the final name) before publishing;
   - if it will ever earn money: tax, invoicing and the stores' payment rules;
@@ -121,6 +125,8 @@ Proposed, to research and decide in an ADR:
 - [ ] Google Play **(owner: Play Console, one-time US$25, identity verification)**: upload the
       signed bundle (AAB) to internal testing. New personal accounts must run a closed test
       with at least 12 testers for 14 days before production access.
+- [ ] Give both stores' reviewers the review account (A2), and explain to Apple why the app needs
+      an account.
 - [ ] Store listings in en + es: description, screenshots (*added*: generate them in CI), Play
       Data safety form, Apple privacy nutrition labels (declare that receipt images go to a
       cloud AI).
@@ -131,9 +137,6 @@ Proposed, to research and decide in an ADR:
 - [ ] Check sync with two real devices (M5 exit criterion; needs a second phone or an
       emulator **(owner)**).
 - [ ] Check iOS Universal Links for invites.
-- [ ] Version compatibility: older apps silently drop sync ops for fields they don't know. Add a
-      minimum supported app version on the server and an "update the app" message before adding
-      the account and history fields.
 - [ ] Crash reporting that respects privacy (no third-party SDK that collects personal data),
       or at least a way for testers to send logs.
 - [ ] Move `ReceiptDraft` (duplicated in Kotlin and Swift) into the Rust core; add Kotlin and

@@ -3,7 +3,7 @@
 > Living document. Every session reads it first and updates it in the same PR as the work it describes.
 > Milestones are defined in [PLAN.md §4](PLAN.md).
 
-Last updated: 2026-11-23
+Last updated: 2026-12-27
 
 ## Where we are
 
