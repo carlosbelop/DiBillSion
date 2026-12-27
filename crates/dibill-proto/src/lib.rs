@@ -8,6 +8,11 @@ use uuid::Uuid;
 
 /// Path prefix of this protocol version.
 pub const API_PREFIX: &str = "/v1";
+/// What this build of the apps speaks (ADR 0012). Add one when a new app writes something
+/// older apps would drop or misread, or relies on a new server contract.
+pub const CLIENT_VERSION: u32 = 1;
+/// Request header carrying [`CLIENT_VERSION`]; without it the client counts as version 0.
+pub const CLIENT_HEADER: &str = "x-dibill-client";
 /// Most ops accepted by one push.
 pub const MAX_PUSH_OPS: usize = 1000;
 /// Most ops returned by one pull.
@@ -200,6 +205,8 @@ pub enum ErrorCode {
     Unreadable,
     /// The model provider failed or timed out; retrying later may work.
     ProviderFailed,
+    /// The app is older than the server's minimum (ADR 0012): it has to be updated.
+    UpdateRequired,
 }
 
 /// Body of every error response.

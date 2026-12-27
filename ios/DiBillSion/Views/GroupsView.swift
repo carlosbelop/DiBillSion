@@ -15,6 +15,16 @@ struct GroupsView: View {
                 if model.groups.isEmpty {
                     emptyState
                 }
+                if model.updateRequired {
+                    Section {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label("Update DiBillSion", systemImage: "exclamationmark.triangle.fill")
+                                .font(.headline).foregroundStyle(.orange)
+                            Text("This version is too old to sync. Update the app; your changes are saved on this phone and will sync afterwards.")
+                                .font(.subheadline)
+                        }
+                    }
+                }
                 Section {
                     ForEach(active, id: \.id) { row($0) }
                 }

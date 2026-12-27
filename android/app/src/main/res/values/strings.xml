@@ -106,6 +106,8 @@
     <string name="other_payments">Other payments</string>
     <string name="err_offline">No connection. Your changes are saved on this phone and will sync later.</string>
     <string name="err_server">The server couldn’t handle that right now. Try again in a moment.</string>
+    <string name="update_title">Update DiBillSion</string>
+    <string name="err_update_required">This version is too old to sync. Update the app; your changes are saved on this phone and will sync afterwards.</string>
     <string name="err_invite_invalid">That invite link isn’t valid any more. Ask for a new one.</string>
     <string name="err_forbidden">Only the person who shared this group can do that.</string>
     <string name="invite_people">Invite people</string>

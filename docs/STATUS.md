@@ -101,6 +101,10 @@ Exit criterion: two devices converge after offline edits. Design: [ADR 0004](adr
 - [x] Android: the receipt review splits each item equally, by parts or by percentage right away (before, only after saving and reopening the expense), and "Split every item" sets one split for the whole receipt that every item takes; each item can still be changed afterwards (also in the expense detail, for items split by parts). ([#130](https://github.com/carlosbelop/DiBillSion/pull/130))
 - [x] iOS parity with Android: new expenses split equally, by parts, by percentage or by exact amounts (live exact shares, what's left to assign); *Split…* per item and *Split every item…* in the expense detail (core `set_item_parts`) and in the receipt review, same rules as Android. Split logic in `Split.swift` (tested on Linux like `ReceiptDraft`). ([#131](https://github.com/carlosbelop/DiBillSion/pull/131))
 
+### Accounts (owner, 2026-12-27; steps in [TODO.md](TODO.md) A, design in [ADR 0011](adr/0011-accounts.md))
+- [x] Minimum client version ([ADR 0012](adr/0012-minimum-client.md)): the apps send `X-DiBill-Client`, the server turns away versions below `DIBILL_MIN_CLIENT` (default: none) with `update_required`, and both apps show an "update the app" notice while everything stays usable and queued on the phone. ([#151](https://github.com/carlosbelop/DiBillSion/issues/151))
+- [ ] Next: server sign-in with an emailed code (TODO A2).
+
 ### Owner request (2026-11-23)
 - [x] "My summary" tab on both apps, where the People tab was: what I've spent (my share of every expense, base currency) and my % of the group's spending, then *Expenses I paid* and *Expenses I'm in*, each opening the expense; a receipt is one row with "you're in some/every item". People moved to the group menu (⋯) as *Participants*. Numbers from the new core call `my_summary` (domain `member_share`, `basis_points`; SPEC v2.2). Android checked on the Pixel (summary, opening an expense and coming back to the same tab, Participants); iOS SwiftUI checked by the macOS CI only. ([#140](https://github.com/carlosbelop/DiBillSion/pull/140))
 

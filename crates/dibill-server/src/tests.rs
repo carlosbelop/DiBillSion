@@ -57,7 +57,7 @@ impl TestDb {
         // Migrating twice is a no-op.
         migrate(&pool).await.unwrap();
         Some(Self {
-            app: app(pool.clone(), receipts, site),
+            app: app(pool.clone(), receipts, site, 0),
             pool,
             admin,
             name,
@@ -139,6 +139,40 @@ async fn health() {
     };
     let (status, body) = db.call(Method::GET, "/health", None, None).await;
     assert_eq!((status, body), (StatusCode::OK, Value::String("ok".into())));
+    db.finish().await;
+}
+
+#[tokio::test]
+async fn clients_below_the_minimum_must_update() {
+    let Some(mut db) = TestDb::new().await else {
+        return;
+    };
+    let get = |app: &Router, path: &str, client: Option<&str>| {
+        let mut req = Request::builder().uri(path);
+        if let Some(c) = client {
+            req = req.header("X-DiBill-Client", c);
+        }
+        app.clone().oneshot(req.body(Body::empty()).unwrap())
+    };
+    let ops = format!("/v1/groups/{}/ops", Uuid::now_v7());
+    // Minimum 0: even apps that send no version get through to the token check.
+    let res = get(&db.app, &ops, None).await.unwrap();
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+
+    db.app = app(db.pool.clone(), Receipts::disabled(), Site::default(), 2);
+    for old in [None, Some("1"), Some("new"), Some("-3")] {
+        let res = get(&db.app, &ops, old).await.unwrap();
+        assert_eq!(res.status(), StatusCode::UPGRADE_REQUIRED, "{old:?}");
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let body: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["error"], "update_required");
+    }
+    for current in ["2", "3"] {
+        let res = get(&db.app, &ops, Some(current)).await.unwrap();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    }
+    let res = get(&db.app, "/health", None).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
     db.finish().await;
 }
 

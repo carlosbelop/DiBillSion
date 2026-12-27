@@ -25,6 +25,7 @@ class SyncTransport(private val baseUrl: String) : HttpTransport {
             // The core says how long the answer may take: seconds for sync, minutes for a scan.
             conn.readTimeout = request.timeoutSecs.toInt() * 1000
             conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("X-DiBill-Client", request.clientVersion.toString())
             request.token?.let { conn.setRequestProperty("Authorization", "Bearer $it") }
             request.body?.let { body ->
                 conn.doOutput = true

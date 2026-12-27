@@ -34,6 +34,7 @@ final class SyncTransport: HttpTransport, @unchecked Sendable {
         // The core says how long the answer may take: seconds for sync, minutes for a scan.
         req.timeoutInterval = TimeInterval(request.timeoutSecs)
         req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue(String(request.clientVersion), forHTTPHeaderField: "X-DiBill-Client")
         if let token = request.token {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
