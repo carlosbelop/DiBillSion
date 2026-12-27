@@ -24,8 +24,8 @@ In order:
 - [x] **A2. Server: sign-in.** `users` and codes tables, `POST /auth/code` and `/auth/verify`, code
       expiry and attempts, limits per email and per IP, sign out here and everywhere, a mail
       interface with a development sender, the review account. (#154)
-- [ ] **A3. Server: groups belong to accounts.** Move memberships and ownership when a device signs
-      in; list my groups; claims ("who am I") with the names already chosen.
+- [x] **A3. Server: groups belong to accounts.** Move memberships and ownership when a device signs
+      in; list my groups; claims ("who am I") with the names already chosen. (#156)
 - [ ] **(owner) A4. Email provider.** Pick one (preferably in the EU), create the account, add its
       SPF/DKIM/DMARC records to `dibillsion.com`, and put the key in the server's `.env`. Then
       write its sender. Doesn't block A2, A3 or A5; blocks releasing any of it to testers.

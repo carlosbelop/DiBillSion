@@ -113,3 +113,18 @@ The rest of this ADR is the technical design that follows from them.
   signing in, and signed-in phones aren't affected.
 - Error codes: `sign_in_disabled`, `wrong_code` (wrong, expired, used up or never asked for: not
   told apart), `email_failed`, and `limit_reached`, shared with receipt scanning.
+
+## Addendum (2026-12-27, groups and claims)
+
+- `group_users` holds accounts' memberships next to `group_members`, which keeps those of devices
+  that haven't signed in. A group is owned by an account or by such a device, never both. Signing in
+  moves the device's rows in the same transaction. Once A10 requires an account, the device side
+  can go.
+- `GET /v1/groups` returns ids and whether the caller owns each. It leaves out groups whose deletion
+  has reached the server, which shows in the op's envelope (a group op without a field), so the
+  server still reads no values.
+- Claims: `PUT` and `DELETE /v1/groups/{id}/claim`, `GET /v1/groups/{id}/claims` with
+  `{member_id, accounts, mine}`. A device without an account sees them but can't make one. The server
+  doesn't know the group's people, so apps ignore claims on people they don't have (removed, or
+  not downloaded yet).
+- One account's phones share one choice per group: the last one made wins.
